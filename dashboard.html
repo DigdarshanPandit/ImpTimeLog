@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tech Onboarding — Time Entries Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background: #f0f2f5;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    /* ── Header ──────────────────────────────────────────────── */
+    .header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: #fff;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 12px rgba(0,0,0,.35);
+    }
+    .header h1  { font-size: 20px; font-weight: 700; letter-spacing: .4px; }
+    .header .sub { font-size: 12px; color: #90cdf4; margin-top: 3px; }
+    .header .lu  { font-size: 12px; color: #a0aec0; text-align: right; line-height: 1.6; }
+    .header .lu span { color: #68d391; font-weight: 600; }
+
+    /* ── Container ───────────────────────────────────────────── */
+    .container { max-width: 900px; margin: 28px auto; padding: 0 16px; }
+
+    /* ── Controls ────────────────────────────────────────────── */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .date-buttons {
+      display: flex;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+    }
+    .date-buttons button {
+      padding: 9px 18px;
+      border: none;
+      border-right: 1px solid #e2e8f0;
+      background: #fff;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: #4a5568;
+      transition: background .15s, color .15s;
+    }
+    .date-buttons button:last-child { border-right: none; }
+    .date-buttons button:hover { background: #f7fafc; }
+    .date-buttons button.active { background: #1a1a2e; color: #fff; }
+
+    .team-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border-radius: 8px;
+      padding: 7px 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+      font-size: 13px;
+    }
+    .team-select-wrap label {
+      font-weight: 700;
+      color: #4a5568;
+      white-space: nowrap;
+    }
+    .team-select-wrap select {
+      border: none;
+      outline: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1a1a2e;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .refresh-btn {
+      padding: 9px 16px;
+      background: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: #4a5568;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background .15s, transform .15s;
+    }
+    .refresh-btn:hover:not(:disabled) { background: #f7fafc; transform: scale(1.02); }
+    .refresh-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .refresh-btn .icon { display: inline-block; transition: transform .05s; }
+    .refresh-btn.spinning .icon { animation: spin .7s linear infinite; }
+
+    .range-badge {
+      margin-left: auto;
+      padding: 6px 14px;
+      background: #ebf8ff;
+      color: #2b6cb0;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* ── Summary cards ───────────────────────────────────────── */
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .scard {
+      background: #fff;
+      border-radius: 12px;
+      padding: 18px 22px;
+      box-shadow: 0 1px 6px rgba(0,0,0,.08);
+    }
+    .scard .label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: #a0aec0;
+      margin-bottom: 8px;
+    }
+    .scard .val   { font-size: 26px; font-weight: 800; color: #1a1a2e; }
+    .scard .sub   { font-size: 12px; color: #718096; margin-top: 3px; }
+
+    /* ── Main card ───────────────────────────────────────────── */
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 8px rgba(0,0,0,.08);
+      overflow: hidden;
+    }
+    .card-head {
+      padding: 14px 22px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-head h2 { font-size: 15px; font-weight: 700; color: #2d3748; }
+
+    .ar-badge {
+      font-size: 11px;
+      padding: 3px 10px;
+      background: #f0fff4;
+      color: #276749;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+    .ar-badge.hidden { display: none; }
+
+    /* ── Table ───────────────────────────────────────────────── */
+    table { width: 100%; border-collapse: collapse; }
+
+    thead th {
+      background: #f7fafc;
+      padding: 11px 20px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: #718096;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid #f0f4f8;
+      transition: background .12s;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f7fafc; }
+
+    tbody td { padding: 13px 20px; font-size: 14px; vertical-align: middle; }
+
+    .rank {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 800;
+      background: #e2e8f0;
+      color: #4a5568;
+    }
+    .rank-1 { background: #fef3c7; color: #d97706; }
+    .rank-2 { background: #e2e8f0; color: #4a5568; }
+    .rank-3 { background: #fde8d8; color: #c05621; }
+
+    .agent-name  { font-weight: 700; color: #2d3748; }
+    .agent-email { font-size: 11px; color: #a0aec0; margin-top: 2px; }
+
+    .hbadge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .h-high   { background: #f0fff4; color: #276749; }
+    .h-medium { background: #fffff0; color: #744210; }
+    .h-low    { background: #fff5f5; color: #c53030; }
+    .h-zero   { background: #f7fafc; color: #a0aec0; }
+
+    .min-cell { color: #4a5568; font-variant-numeric: tabular-nums; }
+
+    tfoot td {
+      padding: 13px 20px;
+      font-weight: 800;
+      background: #f7fafc;
+      border-top: 2px solid #e2e8f0;
+      font-size: 14px;
+      color: #2d3748;
+    }
+
+    /* ── States ──────────────────────────────────────────────── */
+    .loading-state {
+      padding: 52px 24px;
+      text-align: center;
+      color: #a0aec0;
+    }
+    .spinner {
+      width: 34px; height: 34px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #1a1a2e;
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+      margin: 0 auto 14px;
+    }
+    .error-state { padding: 40px 24px; text-align: center; }
+    .err-icon  { font-size: 34px; margin-bottom: 10px; }
+    .err-title { font-weight: 700; color: #c53030; margin-bottom: 6px; font-size: 15px; }
+    .err-msg   { font-size: 13px; color: #718096; max-width: 500px; margin: 0 auto; }
+    .err-hint  {
+      margin: 16px auto 0;
+      padding: 12px 16px;
+      background: #fffaf0;
+      border: 1px solid #f6e05e;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #744210;
+      max-width: 500px;
+      text-align: left;
+      line-height: 1.7;
+    }
+    .err-hint code {
+      background: #fef9e7;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────────────────── -->
+<header class="header">
+  <div>
+    <h1>Tech Onboarding — Time Entries Dashboard</h1>
+    <div class="sub">Desk365 · Live Data · Nepal Standard Time · <span id="teamLabel">Tech Onboarding</span></div>
+  </div>
+  <div class="lu">
+    Last updated<br>
+    <span id="lastUpdated">—</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ── Controls ─────────────────────────────────────────────────────── -->
+  <div class="controls">
+    <div class="team-select-wrap">
+      <label for="teamSelect">Team:</label>
+      <select id="teamSelect" onchange="changeTeam(this.value)">
+        <!-- populated from teams.js at boot -->
+      </select>
+    </div>
+    <div class="date-buttons">
+      <button id="btnYesterday" onclick="loadData('yesterday')">Yesterday</button>
+      <button id="btnToday"     onclick="loadData('today')">Today</button>
+      <button id="btnWeek"      onclick="loadData('week')">Previous Week</button>
+    </div>
+    <button class="refresh-btn" id="refreshBtn" onclick="refreshData()">
+      <span class="icon">↻</span> Refresh
+    </button>
+    <div id="rangeBadge" class="range-badge"></div>
+  </div>
+
+  <!-- ── Summary cards ─────────────────────────────────────────────────── -->
+  <div class="summary-row">
+    <div class="scard">
+      <div class="label">Total Hours</div>
+      <div class="val" id="sHours">—</div>
+      <div class="sub" id="sMinutes">— minutes</div>
+    </div>
+    <div class="scard">
+      <div class="label">Time Entries</div>
+      <div class="val" id="sEntries">—</div>
+      <div class="sub">logged entries</div>
+    </div>
+    <div class="scard">
+      <div class="label">Total Agents</div>
+      <div class="val" id="sActive">—</div>
+      <div class="sub">team members</div>
+    </div>
+  </div>
+
+  <!-- ── Table card ────────────────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-head">
+      <h2>Time Entries by Agent</h2>
+      <span class="ar-badge hidden" id="arBadge">● Auto-refresh every 5 min</span>
+    </div>
+    <div id="tableContainer"></div>
+  </div>
+
+</div><!-- /.container -->
+
+<!-- Team config — edit teams.js to add/remove members, no need to touch this file -->
+<script src="teams.js"></script>
+<script>
+  // ── Config ─────────────────────────────────────────────────────────────────
+  const API_BASE = '/api'; // proxied through server.js — token stays on server
+  // TEAMS is loaded from teams.js
+
+  let currentTeam    = Object.keys(TEAMS)[0]; // first team in teams.js is the default
+  let TEAM           = TEAMS[currentTeam].members;
+  let currentRange   = 'yesterday';
+  let autoRefreshTimer = null;
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+
+  const pad = n => String(n).padStart(2, '0');
+
+  /** Returns date fields as they appear in Nepal Standard Time (UTC+5:45). */
+  function nptOf(date) {
+    const NPT_OFFSET_MS = (5 * 60 + 45) * 60 * 1000;
+    const d = new Date(date.getTime() + NPT_OFFSET_MS);
+    return {
+      Y: d.getUTCFullYear(),
+      M: d.getUTCMonth() + 1,
+      D: d.getUTCDate(),
+      h: d.getUTCHours(),
+      m: d.getUTCMinutes(),
+      s: d.getUTCSeconds(),
+    };
+  }
+
+  const fmtDT   = c => `${c.Y}-${pad(c.M)}-${pad(c.D)} ${pad(c.h)}:${pad(c.m)}:${pad(c.s)}`;
+  const fmtDate = c => `${c.Y}-${pad(c.M)}-${pad(c.D)}`;
+
+  function getDateRange(type) {
+    const now  = new Date();
+    const npt  = nptOf(now);
+    const nowDT = fmtDT(npt);
+
+    // Midnight of the current NPT day
+    const todayMid = `${fmtDate(npt)} 00:00:00`;
+
+    // Yesterday midnight in NPT
+    const yestNPT  = nptOf(new Date(now.getTime() - 86400000));
+    const yestMid  = `${fmtDate(yestNPT)} 00:00:00`;
+
+    // 7 days ago midnight in NPT
+    const weekNPT  = nptOf(new Date(now.getTime() - 7 * 86400000));
+    const weekMid  = `${fmtDate(weekNPT)} 00:00:00`;
+
+    switch (type) {
+      case 'today':
+        return { after: todayMid, before: nowDT,    label: `Today · ${fmtDate(npt)}` };
+      case 'yesterday':
+        return { after: yestMid,  before: todayMid, label: `Yesterday · ${fmtDate(yestNPT)}` };
+      case 'week':
+        return { after: weekMid,  before: nowDT,    label: `Previous Week · ${fmtDate(weekNPT)} → ${fmtDate(npt)}` };
+    }
+  }
+
+  function agentName(email) {
+    return email.split('@')[0]            // "digdarshan.pandit"
+      .split('.')
+      .map(p => p.charAt(0).toUpperCase() + p.slice(1))
+      .join(' ');                          // "Digdarshan Pandit"
+  }
+
+  function hoursStr(mins) { return (mins / 60).toFixed(2); }
+
+  function hoursBadge(mins) {
+    const h = mins / 60;
+    if (mins === 0) return ['h-zero',   '0.00 hrs'];
+    if (h >= 6)     return ['h-high',   `${hoursStr(mins)} hrs`];
+    if (h >= 3)     return ['h-medium', `${hoursStr(mins)} hrs`];
+                    return ['h-low',    `${hoursStr(mins)} hrs`];
+  }
+
+  // ── API ────────────────────────────────────────────────────────────────────
+
+  async function fetchAgent(email, after, before, onStatus) {
+    // Build URL to match what the Power Automate flow sends (spaces encoded as %20)
+    const encode = s => encodeURIComponent(s).replace(/%20/g, '%20');
+    const PAGE_SIZE = 100;
+    const all = [];
+    let offset = 0;
+
+    while (true) {
+      const url =
+        `${API_BASE}/time_entries` +
+        `?time_entries_count=${PAGE_SIZE}` +
+        `&agent_email=${encodeURIComponent(email)}` +
+        `&started_after=${encode(after)}` +
+        `&started_before=${encode(before)}` +
+        `&offset=${offset}`;
+
+      let res;
+      // Retry on 429 (rate limit) with a 60 s wait
+      for (;;) {
+        res = await fetch(url, {
+          method: 'GET',
+          headers: { accept: 'application/json' },
+        });
+        if (res.status !== 429) break;
+        if (onStatus) onStatus('rate-limited');
+        await new Promise(r => setTimeout(r, 60000));
+        if (onStatus) onStatus('retrying');
+      }
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const page = Array.isArray(data.content) ? data.content : [];
+      all.push(...page);
+
+      // If fewer results than page size, we've fetched everything
+      if (page.length < PAGE_SIZE) break;
+      offset += PAGE_SIZE;
+    }
+
+    return all;
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+
+  function renderWeeklyTable(agentsWithEntries) {
+    const THRESHOLD = 7.5 * 60; // 450 mins = 7.5 hrs
+
+    // start_time is "YYYY-MM-DD HH:MM:SS" in NPT — grab the date portion directly
+    const entryDate = t => (t ? t.substring(0, 10) : null);
+
+    // Collect all unique dates that appear across all agents' entries
+    const dateSet = new Set();
+    for (const a of agentsWithEntries) {
+      for (const e of (a.entries || [])) {
+        const d = entryDate(e.start_time);
+        if (d) dateSet.add(d);
+      }
+    }
+    const dates = [...dateSet].sort(); // chronological
+
+    // Summary cards (week totals)
+    const totalMins    = agentsWithEntries.reduce((s, a) => s + a.mins, 0);
+    const totalEntries = agentsWithEntries.reduce((s, a) => s + a.entryCount, 0);
+    document.getElementById('sHours').textContent   = hoursStr(totalMins) + ' hrs';
+    document.getElementById('sMinutes').textContent = `${totalMins} minutes total`;
+    document.getElementById('sEntries').textContent = totalEntries;
+    document.getElementById('sActive').textContent  = agentsWithEntries.length;
+
+    const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const rankClass = i => i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : '';
+
+    // Build per-agent per-day minute map
+    const agentDayMins = {};
+    for (const a of agentsWithEntries) {
+      agentDayMins[a.email] = {};
+      for (const date of dates) {
+        agentDayMins[a.email][date] = (a.entries || [])
+          .filter(e => entryDate(e.start_time) === date)
+          .reduce((s, e) => s + (e.time_spent_in_minutes || 0), 0);
+      }
+    }
+
+    // Sort agents by week total descending
+    const sorted = [...agentsWithEntries].sort((a, b) => b.mins - a.mins);
+
+    // Date column headers: "Mon\n05-11"
+    const dayHeaders = dates.map(date => {
+      const dayName = DAY_NAMES[new Date(date + 'T00:00:00').getDay()];
+      const mmdd    = date.substring(5);
+      return `<th style="text-align:center;min-width:78px;white-space:nowrap">
+                ${dayName}<br>
+                <span style="font-weight:500;font-size:10px;color:#718096">${mmdd}</span>
+              </th>`;
+    }).join('');
+
+    // Agent rows
+    const rows = sorted.map((a, i) => {
+      const dayCells = dates.map(date => {
+        const mins = agentDayMins[a.email][date] || 0;
+        let bg, color;
+        if (mins === 0)             { bg = '#f7fafc'; color = '#a0aec0'; }
+        else if (mins >= THRESHOLD) { bg = '#f0fff4'; color = '#276749'; }
+        else                        { bg = '#fff5f5'; color = '#c53030'; }
+        const label = mins === 0 ? '—' : hoursStr(mins);
+        return `<td style="text-align:center;background:${bg};color:${color};font-weight:700;font-size:13px;padding:10px 6px">${label}</td>`;
+      }).join('');
+
+      return `
+        <tr>
+          <td><span class="rank ${rankClass(i)}">${i + 1}</span></td>
+          <td>
+            <div class="agent-name">${agentName(a.email)}</div>
+            <div class="agent-email">${a.email}</div>
+          </td>
+          ${dayCells}
+          <td style="text-align:center;font-weight:800;color:#2d3748;padding:10px 14px">${hoursStr(a.mins)} hrs</td>
+        </tr>`;
+    }).join('');
+
+    // Footer: per-day team totals + grand total
+    const dayTotals = dates.map(date => {
+      const dayMins = agentsWithEntries.reduce((s, a) => s + (agentDayMins[a.email][date] || 0), 0);
+      return `<td style="text-align:center">${hoursStr(dayMins)} hrs</td>`;
+    }).join('');
+
+    document.getElementById('tableContainer').innerHTML = `
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:44px">#</th>
+              <th>Agent</th>
+              ${dayHeaders}
+              <th style="text-align:center">Total</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2">Team Total</td>
+              ${dayTotals}
+              <td style="text-align:center">${hoursStr(totalMins)} hrs</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>`;
+  }
+
+  function showLoading() {
+    document.getElementById('tableContainer').innerHTML =
+      `<div class="loading-state">
+         <div class="spinner"></div>
+         <div>Fetching time entries…</div>
+       </div>`;
+  }
+
+  function showError(msg, hint) {
+    ['sHours','sMinutes','sEntries','sActive'].forEach(id => {
+      document.getElementById(id).textContent = '—';
+    });
+    document.getElementById('tableContainer').innerHTML =
+      `<div class="error-state">
+         <div class="err-icon">⚠️</div>
+         <div class="err-title">Failed to load data</div>
+         <div class="err-msg">${msg}</div>
+         ${hint ? `<div class="err-hint">${hint}</div>` : ''}
+       </div>`;
+  }
+
+  function renderTable(agents) {
+    // Sort highest to lowest
+    agents.sort((a, b) => b.mins - a.mins);
+
+    const totalMins    = agents.reduce((s, a) => s + a.mins,        0);
+    const totalEntries = agents.reduce((s, a) => s + a.entryCount,  0);
+
+    // Summary cards
+    document.getElementById('sHours').textContent   = hoursStr(totalMins) + ' hrs';
+    document.getElementById('sMinutes').textContent = `${totalMins} minutes total`;
+    document.getElementById('sEntries').textContent = totalEntries;
+    document.getElementById('sActive').textContent  = agents.length;
+
+    const rankClass = i => i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : '';
+
+    const rows = agents.map((a, i) => {
+      const [cls, label] = hoursBadge(a.mins);
+      return `
+        <tr>
+          <td><span class="rank ${rankClass(i)}">${i + 1}</span></td>
+          <td>
+            <div class="agent-name">${agentName(a.email)}</div>
+            <div class="agent-email">${a.email}</div>
+          </td>
+          <td class="min-cell">${a.mins}</td>
+          <td><span class="hbadge ${cls}">${label}</span></td>
+        </tr>`;
+    }).join('');
+
+    document.getElementById('tableContainer').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th style="width:48px">#</th>
+            <th>Agent</th>
+            <th>Minutes</th>
+            <th>Hours</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2">Team Total</td>
+            <td>${totalMins}</td>
+            <td>${hoursStr(totalMins)} hrs</td>
+          </tr>
+        </tfoot>
+      </table>`;
+  }
+
+  // ── Main ───────────────────────────────────────────────────────────────────
+
+  async function loadData(rangeType) {
+    currentRange = rangeType;
+
+    // Highlight active button
+    ['btnYesterday', 'btnToday', 'btnWeek'].forEach(id =>
+      document.getElementById(id).classList.remove('active'));
+    document.getElementById({ yesterday: 'btnYesterday', today: 'btnToday', week: 'btnWeek' }[rangeType])
+      .classList.add('active');
+
+    // Auto-refresh only for "Today"
+    clearInterval(autoRefreshTimer);
+    const arBadge = document.getElementById('arBadge');
+    if (rangeType === 'today') {
+      arBadge.classList.remove('hidden');
+      autoRefreshTimer = setInterval(() => loadData('today'), 5 * 60 * 1000);
+    } else {
+      arBadge.classList.add('hidden');
+    }
+
+    const range = getDateRange(rangeType);
+    document.getElementById('rangeBadge').textContent = range.label;
+
+    // Fetch agents one-by-one to stay within the 50 req/min rate limit.
+    // Results are held until all agents are done, then rendered together.
+    const showProgress = (current, total, email, status) => {
+      const statusMsg =
+        status === 'rate-limited' ? '<div style="color:#e53e3e;font-size:12px;margin-top:8px">Rate limited — waiting 60 s…</div>' :
+        status === 'retrying'     ? '<div style="color:#d69e2e;font-size:12px;margin-top:8px">Retrying…</div>' : '';
+      document.getElementById('tableContainer').innerHTML =
+        `<div class="loading-state">
+           <div class="spinner"></div>
+           <div>Fetching data… ${current} / ${total}</div>
+           <div style="font-size:11px;color:#a0aec0;margin-top:6px">${agentName(email)}</div>
+           ${statusMsg}
+         </div>`;
+    };
+
+    const agents = [];
+    let firstError = null;
+
+    for (let i = 0; i < TEAM.length; i++) {
+      const email = TEAM[i];
+      showProgress(i + 1, TEAM.length, email, null);
+      try {
+        const entries = await fetchAgent(email, range.after, range.before, status => {
+          showProgress(i + 1, TEAM.length, email, status);
+        });
+        agents.push({
+          email,
+          entries,   // kept for weekly day-by-day breakdown
+          mins:       entries.reduce((s, e) => s + (e.time_spent_in_minutes || 0), 0),
+          entryCount: entries.length,
+        });
+      } catch (err) {
+        if (!firstError) firstError = err;
+        // Partial failure — keep agent row with 0
+        agents.push({ email, mins: 0, entryCount: 0, error: true });
+      }
+    }
+
+    // If every single request failed, surface the error
+    if (agents.every(a => a.error)) {
+      const err    = firstError;
+      const isCors = err instanceof TypeError;
+      showError(
+        err.message || 'Could not reach the server.',
+        `<strong>Make sure the server is running:</strong><br>
+         Run <code>npm start</code> in the project folder, then open
+         <code>http://localhost:3000</code>`
+      );
+      return;
+    }
+
+    if (currentRange === 'week') {
+      renderWeeklyTable(agents);
+    } else {
+      renderTable(agents);
+    }
+
+    document.getElementById('lastUpdated').textContent =
+      new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function changeTeam(teamKey) {
+    currentTeam = teamKey;
+    TEAM = TEAMS[teamKey].members;
+    document.getElementById('teamLabel').textContent = TEAMS[teamKey].label;
+    clearInterval(autoRefreshTimer);
+    loadData(currentRange);
+  }
+
+  function refreshData() {
+    const btn = document.getElementById('refreshBtn');
+    btn.classList.add('spinning');
+    btn.disabled = true;
+    loadData(currentRange).finally(() => {
+      btn.classList.remove('spinning');
+      btn.disabled = false;
+    });
+  }
+
+  // ── Boot ───────────────────────────────────────────────────────────────────
+  // Populate team dropdown from teams.js
+  (function () {
+    const sel = document.getElementById('teamSelect');
+    Object.entries(TEAMS).forEach(([key, t]) => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = t.label;
+      if (key === currentTeam) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    document.getElementById('teamLabel').textContent = TEAMS[currentTeam].label;
+  })();
+  loadData('yesterday');
+</script>
+</body>
+</html>

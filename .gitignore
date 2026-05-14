@@ -1,0 +1,4 @@
+node_modules/
+
+# Contains the real API token — never commit this
+.env
