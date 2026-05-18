@@ -270,6 +270,42 @@
       font-size: 11px;
     }
 
+    /* ── Month Picker ─────────────────────────────────────────── */
+    .month-picker-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border-radius: 8px;
+      padding: 7px 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .month-picker-wrap label {
+      font-weight: 600;
+      color: #4a5568;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .month-picker-wrap input[type=month] {
+      border: none;
+      outline: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1a1a2e;
+      background: transparent;
+      cursor: pointer;
+    }
+    .month-picker-wrap.active {
+      background: #1a1a2e;
+    }
+    .month-picker-wrap.active label,
+    .month-picker-wrap.active input[type=month] {
+      color: #fff;
+    }
+
     @keyframes spin {
       from { transform: rotate(0deg); }
       to   { transform: rotate(360deg); }
@@ -303,7 +339,12 @@
     <div class="date-buttons">
       <button id="btnYesterday" onclick="loadData('yesterday')">Yesterday</button>
       <button id="btnToday"     onclick="loadData('today')">Today</button>
+      <button id="btnThisWeek"  onclick="loadData('thisweek')">This Week</button>
       <button id="btnWeek"      onclick="loadData('week')">Previous Week</button>
+    </div>
+    <div class="month-picker-wrap" id="monthPickerWrap">
+      <label for="monthPicker">&#128197; Month:</label>
+      <input type="month" id="monthPicker" onchange="loadData('month')" />
     </div>
     <button class="refresh-btn" id="refreshBtn" onclick="refreshData()">
       <span class="icon">↻</span> Refresh
@@ -350,7 +391,8 @@
 
   let currentTeam    = Object.keys(TEAMS)[0]; // first team in teams.js is the default
   let TEAM           = TEAMS[currentTeam].members;
-  let currentRange   = 'yesterday';
+  let currentRange   = 'today';
+  let selectedMonth   = '';
   let autoRefreshTimer = null;
 
   // ── Helpers ────────────────────────────────────────────────────────────────
@@ -379,6 +421,11 @@
     const npt  = nptOf(now);
     const nowDT = fmtDT(npt);
 
+    // Day of week in NPT (0=Sun, 1=Mon … 6=Sat)
+    const dowNPT = new Date(Date.UTC(npt.Y, npt.M - 1, npt.D)).getUTCDay();
+    // How many days since Monday: 0=Mon … 6=Sun
+    const daysSinceMon = (dowNPT + 6) % 7;
+
     // Midnight of the current NPT day
     const todayMid = `${fmtDate(npt)} 00:00:00`;
 
@@ -386,17 +433,60 @@
     const yestNPT  = nptOf(new Date(now.getTime() - 86400000));
     const yestMid  = `${fmtDate(yestNPT)} 00:00:00`;
 
-    // 7 days ago midnight in NPT
-    const weekNPT  = nptOf(new Date(now.getTime() - 7 * 86400000));
-    const weekMid  = `${fmtDate(weekNPT)} 00:00:00`;
+    // ── This Week (Mon–Fri of current NPT week) ────────────────────────
+    const thisMonNPT = nptOf(new Date(now.getTime() - daysSinceMon * 86400000));
+    const thisMonMid = `${fmtDate(thisMonNPT)} 00:00:00`;
+    // Friday of this week = Monday + 4 days
+    const thisFriNPT = nptOf(new Date(now.getTime() - daysSinceMon * 86400000 + 4 * 86400000));
+    const thisFriEnd = `${fmtDate(thisFriNPT)} 23:59:59`;
+    // If today is Mon–Fri cap at now; if Sat/Sun cap at end of Friday
+    const thisWeekEnd = (dowNPT >= 1 && dowNPT <= 5) ? nowDT : thisFriEnd;
+    const thisWeekLabel = `This Week (Mon–Fri) · ${fmtDate(thisMonNPT)} → ${dowNPT >= 1 && dowNPT <= 5 ? fmtDate(npt) : fmtDate(thisFriNPT)}`;
+
+    // ── Previous Week (Mon–Fri of last calendar week) ──────────────────
+    const isSatOrSun = (dowNPT === 0 || dowNPT === 6);
+
+    // 7 days ago (used for Sat/Sun fallback)
+    const sevenAgoNPT = nptOf(new Date(now.getTime() - 7 * 86400000));
+    const sevenAgoMid = `${fmtDate(sevenAgoNPT)} 00:00:00`;
+
+    // Prev Monday = daysSinceMon + 7 days back
+    const prevMonNPT = nptOf(new Date(now.getTime() - (daysSinceMon + 7) * 86400000));
+    const prevMonMid = `${fmtDate(prevMonNPT)} 00:00:00`;
+    // Prev Friday  = daysSinceMon + 3 days back (prevMon + 4)
+    const prevFriNPT = nptOf(new Date(now.getTime() - (daysSinceMon + 3) * 86400000));
+    const prevFriEnd = `${fmtDate(prevFriNPT)} 23:59:59`;
 
     switch (type) {
       case 'today':
-        return { after: todayMid, before: nowDT,    label: `Today · ${fmtDate(npt)}` };
+        return { after: todayMid, before: nowDT,       label: `Today · ${fmtDate(npt)}` };
       case 'yesterday':
-        return { after: yestMid,  before: todayMid, label: `Yesterday · ${fmtDate(yestNPT)}` };
+        return { after: yestMid,  before: todayMid,    label: `Yesterday · ${fmtDate(yestNPT)}` };
+      case 'thisweek': {
+        const thisWeekDates = Array.from({ length: 5 }, (_, i) =>
+          fmtDate(nptOf(new Date(now.getTime() - daysSinceMon * 86400000 + i * 86400000))));
+        return { after: thisMonMid, before: thisWeekEnd, label: thisWeekLabel, weekDates: thisWeekDates };
+      }
       case 'week':
-        return { after: weekMid,  before: nowDT,    label: `Previous Week · ${fmtDate(weekNPT)} → ${fmtDate(npt)}` };
+        if (isSatOrSun) {
+          return { after: sevenAgoMid, before: nowDT, label: `Past 7 Days · ${fmtDate(sevenAgoNPT)} → ${fmtDate(npt)}` };
+        } else {
+          const prevWeekDates = Array.from({ length: 5 }, (_, i) =>
+            fmtDate(nptOf(new Date(now.getTime() - (daysSinceMon + 7) * 86400000 + i * 86400000))));
+          return { after: prevMonMid, before: prevFriEnd, label: `Previous Week (Mon–Fri) · ${fmtDate(prevMonNPT)} → ${fmtDate(prevFriNPT)}`, weekDates: prevWeekDates };
+        }
+      case 'month': {
+        const [mY, mM] = selectedMonth.split('-').map(Number);
+        const mAfter   = `${selectedMonth}-01 00:00:00`;
+        const nxtM     = mM === 12 ? 1 : mM + 1;
+        const nxtY     = mM === 12 ? mY + 1 : mY;
+        const mBefore  = (mY === npt.Y && mM === npt.M)
+          ? nowDT
+          : `${nxtY}-${pad(nxtM)}-01 00:00:00`;
+        const mLabel   = new Date(Date.UTC(mY, mM - 1, 1))
+          .toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        return { after: mAfter, before: mBefore, label: mLabel };
+      }
     }
   }
 
@@ -463,8 +553,12 @@
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  function renderWeeklyTable(agentsWithEntries) {
+  function renderWeeklyTable(agentsWithEntries, forceDates) {
     const THRESHOLD = 7.5 * 60; // 450 mins = 7.5 hrs
+
+    // Today's date in NPT (for marking future columns)
+    const NPT_OFFSET_MS = (5 * 60 + 45) * 60 * 1000;
+    const nptToday = new Date(new Date().getTime() + NPT_OFFSET_MS).toISOString().substring(0, 10);
 
     // start_time is "YYYY-MM-DD HH:MM:SS" in NPT — grab the date portion directly
     const entryDate = t => (t ? t.substring(0, 10) : null);
@@ -477,7 +571,8 @@
         if (d) dateSet.add(d);
       }
     }
-    const dates = [...dateSet].sort(); // chronological
+    // If forceDates supplied (Mon–Fri columns), use them; otherwise derive from entries
+    const dates = forceDates ? forceDates : [...dateSet].sort();
 
     // Summary cards (week totals)
     const totalMins    = agentsWithEntries.reduce((s, a) => s + a.mins, 0);
@@ -504,11 +599,12 @@
     // Sort agents by week total descending
     const sorted = [...agentsWithEntries].sort((a, b) => b.mins - a.mins);
 
-    // Date column headers: "Mon\n05-11"
+    // Date column headers: "Mon\n05-11" — future days shown muted
     const dayHeaders = dates.map(date => {
-      const dayName = DAY_NAMES[new Date(date + 'T00:00:00').getDay()];
-      const mmdd    = date.substring(5);
-      return `<th style="text-align:center;min-width:78px;white-space:nowrap">
+      const dayName  = DAY_NAMES[new Date(date + 'T00:00:00').getDay()];
+      const mmdd     = date.substring(5);
+      const isFuture = date > nptToday;
+      return `<th style="text-align:center;min-width:78px;white-space:nowrap${isFuture ? ';opacity:.45' : ''}">
                 ${dayName}<br>
                 <span style="font-weight:500;font-size:10px;color:#718096">${mmdd}</span>
               </th>`;
@@ -517,6 +613,10 @@
     // Agent rows
     const rows = sorted.map((a, i) => {
       const dayCells = dates.map(date => {
+        const isFuture = date > nptToday;
+        if (isFuture) {
+          return `<td style="text-align:center;background:#f7fafc;color:#cbd5e0;font-size:13px;padding:10px 6px">—</td>`;
+        }
         const mins = agentDayMins[a.email][date] || 0;
         let bg, color;
         if (mins === 0)             { bg = '#f7fafc'; color = '#a0aec0'; }
@@ -540,6 +640,7 @@
 
     // Footer: per-day team totals + grand total
     const dayTotals = dates.map(date => {
+      if (date > nptToday) return `<td style="text-align:center;color:#cbd5e0">—</td>`;
       const dayMins = agentsWithEntries.reduce((s, a) => s + (agentDayMins[a.email][date] || 0), 0);
       return `<td style="text-align:center">${hoursStr(dayMins)} hrs</td>`;
     }).join('');
@@ -643,11 +744,18 @@
   async function loadData(rangeType) {
     currentRange = rangeType;
 
-    // Highlight active button
-    ['btnYesterday', 'btnToday', 'btnWeek'].forEach(id =>
+    // Highlight active button / month picker
+    ['btnYesterday', 'btnToday', 'btnThisWeek', 'btnWeek'].forEach(id =>
       document.getElementById(id).classList.remove('active'));
-    document.getElementById({ yesterday: 'btnYesterday', today: 'btnToday', week: 'btnWeek' }[rangeType])
-      .classList.add('active');
+    const monthPickerWrap = document.getElementById('monthPickerWrap');
+    if (rangeType === 'month') {
+      selectedMonth = document.getElementById('monthPicker').value;
+      monthPickerWrap.classList.add('active');
+    } else {
+      monthPickerWrap.classList.remove('active');
+      const btnMap = { yesterday: 'btnYesterday', today: 'btnToday', thisweek: 'btnThisWeek', week: 'btnWeek' };
+      document.getElementById(btnMap[rangeType]).classList.add('active');
+    }
 
     // Auto-refresh only for "Today"
     clearInterval(autoRefreshTimer);
@@ -713,8 +821,8 @@
       return;
     }
 
-    if (currentRange === 'week') {
-      renderWeeklyTable(agents);
+    if (currentRange === 'week' || currentRange === 'thisweek' || currentRange === 'month') {
+      renderWeeklyTable(agents, range.weekDates);
     } else {
       renderTable(agents);
     }
@@ -753,8 +861,11 @@
       sel.appendChild(opt);
     });
     document.getElementById('teamLabel').textContent = TEAMS[currentTeam].label;
+    // Init month picker to current NPT month
+    const _nptNow = nptOf(new Date());
+    document.getElementById('monthPicker').value = `${_nptNow.Y}-${pad(_nptNow.M)}`;
   })();
-  loadData('yesterday');
+  loadData('today');
 </script>
 </body>
 </html>
